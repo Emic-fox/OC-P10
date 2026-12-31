@@ -1,23 +1,43 @@
 import { Component, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { of, switchMap } from 'rxjs';
 import { ErrorMessage } from '../../../shared/components/error-message';
+import { AuthService } from '../../auth/auth.service';
 import { ChatApiService } from '../chat-api.service';
+import { Message } from '../chat.interfaces';
 import { MessageForm } from '../components/message-form';
+import { MessageList } from '../components/message-list';
 
 @Component({
-  imports: [ErrorMessage, MessageForm],
+  imports: [ErrorMessage, MessageForm, MessageList],
   selector: 'app-customer-chat-page',
   template: `
     <h1 class="mb-4 text-2xl font-bold">Service client</h1>
     <p class="mb-2">Écrivez votre message, un conseiller vous répondra.</p>
     <app-error-message class="mb-2" [message]="error()" />
 
+    <app-message-list [messages]="messages()" [userId]="userId" />
     <app-message-form (submitted)="send($event)" />
   `,
 })
 export class CustomerChatPage {
   private readonly api = inject(ChatApiService);
+  protected readonly userId = inject(AuthService).user()!.id;
 
+  protected readonly messages = signal<Message[]>([]);
   protected readonly error = signal('');
+
+  constructor() {
+    this.api
+      .getConversations()
+      .pipe(
+        switchMap(([conversation]) =>
+          conversation ? this.api.getMessages(conversation.id) : of([]),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((history) => this.messages.set(history));
+  }
 
   protected send(content: string) {
     this.error.set('');

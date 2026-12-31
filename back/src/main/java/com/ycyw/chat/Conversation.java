@@ -43,4 +43,8 @@ public class Conversation {
     public Conversation(User customer) {
         this.customer = customer;
     }
+
+    public boolean hasParticipant(User user) {
+        return customer.getId().equals(user.getId());
+    }
 }

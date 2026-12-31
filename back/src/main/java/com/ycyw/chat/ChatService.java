@@ -1,10 +1,15 @@
 package com.ycyw.chat;
 
+import java.util.List;
+import java.util.UUID;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.ycyw.chat.dto.ConversationResponse;
+import com.ycyw.chat.dto.MessageResponse;
 import com.ycyw.chat.dto.SendMessageRequest;
 import com.ycyw.users.User;
 import com.ycyw.users.UserService;
@@ -24,7 +29,23 @@ class ChatService {
 
     private Conversation getOrCreateOpenConversation(User customer) {
         return conversationRepository.findOpenByCustomer(customer)
-                .orElseGet(() -> conversationRepository.save(new Conversation(customer)));
+            .orElseGet(() -> conversationRepository.save(new Conversation(customer)));
+    }
+
+    @Transactional(readOnly = true)
+    public List<ConversationResponse> getConversations(String email) {
+        User customer = userService.getByEmail(email);
+        return conversationRepository.findOpenByCustomer(customer).stream().map(ConversationResponse::from).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<MessageResponse> getMessages(String email, UUID conversationId) {
+        User user = userService.getByEmail(email);
+        // Vérifie le droit de consultation de la conversation
+        Conversation conversation = conversationRepository.findById(conversationId)
+                .filter(c -> c.hasParticipant(user))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversation introuvable"));
+        return messageRepository.findByConversation(conversation).stream().map(MessageResponse::from).toList();
     }
 
     @Transactional
@@ -32,7 +53,7 @@ class ChatService {
         String content = request.content() == null ? "" : request.content().strip();
         if (content.isEmpty() || content.length() > MAX_LENGTH) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Le message doit contenir entre 1 et " + MAX_LENGTH + " caractères");
+                "Le message doit contenir entre 1 et " + MAX_LENGTH + " caractères");
         }
 
         User author = userService.getByEmail(email);
