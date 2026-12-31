@@ -42,4 +42,9 @@ class ConversationController {
     void sendMessage(@RequestBody SendMessageRequest request, Principal principal) {
         chatService.sendMessage(principal.getName(), request);
     }
+
+    @PostMapping("/{id}/assignment")
+    ConversationResponse assign(@PathVariable UUID id, Principal principal) {
+        return chatService.assign(principal.getName(), id);
+    }
 }

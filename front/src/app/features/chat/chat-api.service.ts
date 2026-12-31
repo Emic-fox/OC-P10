@@ -18,4 +18,8 @@ export class ChatApiService {
   sendMessage(request: SendMessageRequest) {
     return this.http.post<void>('/api/conversations/messages', request);
   }
+
+  assign(conversationId: string) {
+    return this.http.post<Conversation>(`/api/conversations/${conversationId}/assignment`, null);
+  }
 }

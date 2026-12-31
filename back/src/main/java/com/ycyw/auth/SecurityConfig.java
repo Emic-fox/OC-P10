@@ -2,6 +2,7 @@ package com.ycyw.auth;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
@@ -18,6 +19,8 @@ class SecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         return http
                 .authorizeHttpRequests(auth -> auth
+                        // Routes réservées au conseiller
+                        .requestMatchers(HttpMethod.POST, "/api/conversations/*/assignment").hasRole("ADVISOR")
                         // Sonde de santé, utilisée par Docker
                         .requestMatchers("/actuator/health").permitAll()
                         .anyRequest().authenticated())

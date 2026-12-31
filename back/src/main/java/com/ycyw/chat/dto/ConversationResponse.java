@@ -11,14 +11,17 @@ public record ConversationResponse(
         UUID id,
         ConversationStatus status,
         String customerName,
+        String advisorName,
         Instant createdAt) {
 
     public static ConversationResponse from(Conversation conversation) {
         User customer = conversation.getCustomer();
+        User advisor = conversation.getAdvisor();
         return new ConversationResponse(
             conversation.getId(),
             conversation.getStatus(),
             customer.getFirstName() + " " + customer.getLastName(),
+            advisor == null ? null : advisor.getFirstName(),
             conversation.getCreatedAt());
     }
 }

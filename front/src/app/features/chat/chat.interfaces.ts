@@ -4,6 +4,7 @@ export interface Conversation {
   id: string;
   status: ConversationStatus;
   customerName: string;
+  advisorName: string | null;
   createdAt: string;
 }
 

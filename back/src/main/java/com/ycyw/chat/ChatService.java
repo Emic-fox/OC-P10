@@ -64,4 +64,14 @@ class ChatService {
         Conversation conversation = getOrCreateOpenConversation(author);
         messageRepository.save(new Message(conversation, author, content));
     }
+
+    @Transactional
+    public ConversationResponse assign(String email, UUID conversationId) {
+        User advisor = userService.getByEmail(email);
+        if (conversationRepository.assignIfPending(conversationId, advisor) == 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cette conversation n'est plus en attente");
+        }
+        Conversation conversation = conversationRepository.findById(conversationId).orElseThrow();
+        return ConversationResponse.from(conversation);
+    }
 }
