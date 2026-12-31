@@ -14,6 +14,14 @@ interface ConversationRepository extends JpaRepository<Conversation, UUID> {
     @Query("SELECT c FROM Conversation c WHERE c.customer = :customer AND c.status <> CLOSED")
     Optional<Conversation> findOpenByCustomer(User customer);
 
+    /** Les conversations en cours du conseiller : il les a prises en charge et elles ne sont pas terminées. */
+    @Query("""
+            SELECT c FROM Conversation c JOIN FETCH c.customer
+            WHERE c.advisor = :advisor AND c.status <> CLOSED
+            ORDER BY c.createdAt
+            """)
+    List<Conversation> findOpenByAdvisor(User advisor);
+
     /** Les conversations en attente, de la plus ancienne à la plus récente. */
     @Query("SELECT c FROM Conversation c JOIN FETCH c.customer WHERE c.status = PENDING ORDER BY c.createdAt")
     List<Conversation> findPending();

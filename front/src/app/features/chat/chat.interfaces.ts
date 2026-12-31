@@ -4,6 +4,7 @@ export interface Conversation {
   id: string;
   status: ConversationStatus;
   customerName: string;
+  advisorId: string | null;
   advisorName: string | null;
   createdAt: string;
 }
@@ -19,5 +20,7 @@ export interface Message {
 
 /** Ce que le navigateur envoie. */
 export interface SendMessageRequest {
+  /** Précisé seulement par le conseiller : un client n'a qu'une conversation ouverte. */
+  conversationId?: string;
   content: string;
 }

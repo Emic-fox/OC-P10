@@ -11,6 +11,7 @@ public record ConversationResponse(
         UUID id,
         ConversationStatus status,
         String customerName,
+        UUID advisorId,
         String advisorName,
         Instant createdAt) {
 
@@ -21,6 +22,7 @@ public record ConversationResponse(
             conversation.getId(),
             conversation.getStatus(),
             customer.getFirstName() + " " + customer.getLastName(),
+            advisor == null ? null : advisor.getId(),
             advisor == null ? null : advisor.getFirstName(),
             conversation.getCreatedAt());
     }

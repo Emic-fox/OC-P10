@@ -1,6 +1,7 @@
 package com.ycyw.chat;
 
 import java.util.List;
+import java.util.stream.Stream;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
@@ -32,23 +33,29 @@ class ChatService {
             .orElseGet(() -> conversationRepository.save(new Conversation(customer)));
     }
 
-    /** Client : sa conversation ouverte, s'il en a une. Conseiller : celles en attente. */
+    private Conversation getConversationIfParticipant(UUID conversationId, User user) {
+        return conversationRepository.findById(conversationId)
+                .filter(conversation -> conversation.hasParticipant(user))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversation introuvable"));
+    }
+
+    /** Client : sa conversation ouverte, s'il en a une. Conseiller : celles en attente et les siennes. */
     @Transactional(readOnly = true)
     public List<ConversationResponse> getConversations(String email) {
         User user = userService.getByEmail(email);
         List<Conversation> conversations = user.isCustomer()
                 ? conversationRepository.findOpenByCustomer(user).stream().toList()
-                : conversationRepository.findPending();
+                : Stream.concat(
+                    conversationRepository.findPending().stream(),
+                    conversationRepository.findOpenByAdvisor(user).stream()
+                ).toList();
         return conversations.stream().map(ConversationResponse::from).toList();
     }
 
     @Transactional(readOnly = true)
     public List<MessageResponse> getMessages(String email, UUID conversationId) {
-        User user = userService.getByEmail(email);
         // Vérifie le droit de consultation de la conversation
-        Conversation conversation = conversationRepository.findById(conversationId)
-                .filter(c -> c.hasParticipant(user))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversation introuvable"));
+        Conversation conversation = getConversationIfParticipant(conversationId, userService.getByEmail(email));
         return messageRepository.findByConversation(conversation).stream().map(MessageResponse::from).toList();
     }
 
@@ -61,7 +68,9 @@ class ChatService {
         }
 
         User author = userService.getByEmail(email);
-        Conversation conversation = getOrCreateOpenConversation(author);
+        Conversation conversation = author.isCustomer()
+            ? getOrCreateOpenConversation(author)
+            : getConversationIfParticipant(request.conversationId(), author);
         messageRepository.save(new Message(conversation, author, content));
     }
 

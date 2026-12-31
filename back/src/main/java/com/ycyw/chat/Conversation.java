@@ -45,6 +45,7 @@ public class Conversation {
     }
 
     public boolean hasParticipant(User user) {
-        return customer.getId().equals(user.getId());
+        return (customer != null && customer.getId().equals(user.getId())) 
+            || (advisor != null && advisor.getId().equals(user.getId()));
     }
 }
