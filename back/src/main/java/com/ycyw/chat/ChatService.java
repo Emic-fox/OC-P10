@@ -32,10 +32,14 @@ class ChatService {
             .orElseGet(() -> conversationRepository.save(new Conversation(customer)));
     }
 
+    /** Client : sa conversation ouverte, s'il en a une. Conseiller : celles en attente. */
     @Transactional(readOnly = true)
     public List<ConversationResponse> getConversations(String email) {
-        User customer = userService.getByEmail(email);
-        return conversationRepository.findOpenByCustomer(customer).stream().map(ConversationResponse::from).toList();
+        User user = userService.getByEmail(email);
+        List<Conversation> conversations = user.isCustomer()
+                ? conversationRepository.findOpenByCustomer(user).stream().toList()
+                : conversationRepository.findPending();
+        return conversations.stream().map(ConversationResponse::from).toList();
     }
 
     @Transactional(readOnly = true)

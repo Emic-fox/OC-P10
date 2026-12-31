@@ -3,6 +3,7 @@ export type ConversationStatus = 'PENDING' | 'IN_PROGRESS' | 'CLOSURE_REQUESTED'
 export interface Conversation {
   id: string;
   status: ConversationStatus;
+  customerName: string;
   createdAt: string;
 }
 

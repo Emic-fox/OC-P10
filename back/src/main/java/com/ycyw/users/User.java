@@ -39,4 +39,8 @@ public class User {
         this.lastName = lastName;
         this.role = role;
     }
+
+    public boolean isCustomer() {
+        return role == Role.CUSTOMER;
+    }
 }
