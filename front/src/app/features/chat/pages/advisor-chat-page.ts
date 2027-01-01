@@ -1,8 +1,9 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-;import { AuthService } from '../../auth/auth.service';
+import { AuthService } from '../../auth/auth.service';
 import { ChatApiService } from '../chat-api.service';
-import { Conversation, Message } from '../chat.interfaces';
+import { ChatSocketService } from '../chat-socket.service';
+import { Conversation, mergeMessages, Message, ServerEvent } from '../chat.interfaces';
 import { PendingList } from '../components/pending-list';
 import { ErrorMessage } from '../../../shared/components/error-message'
 import { ConversationList } from '../components/conversation-list';
@@ -11,6 +12,7 @@ import { MessageList } from '../components/message-list';
 
 @Component({
   imports: [ConversationList, ErrorMessage, MessageForm, MessageList, PendingList],
+  providers: [ChatSocketService],
   selector: 'app-advisor-chat-page',
   template: `
     <h1 class="mb-4 text-2xl font-bold">Espace conseiller</h1>
@@ -22,6 +24,7 @@ import { MessageList } from '../components/message-list';
         <app-conversation-list
           [conversations]="mine()"
           [selectedId]="selectedId()"
+          [unread]="unread()"
           (opened)="open($event)"
         />
 
@@ -33,7 +36,7 @@ import { MessageList } from '../components/message-list';
         <section aria-labelledby="thread-title">
           <h2 id="thread-title" class="mb-2 text-xl font-bold">{{ conversation.customerName }}</h2>
           <app-message-list [messages]="messages()" [userId]="userId" />
-          <app-message-form (submitted)="send(conversation, $event)" />
+          <app-message-form [disabled]="socket.closed()" (submitted)="send(conversation, $event)" />
         </section>
       }
     </div>
@@ -43,6 +46,7 @@ import { MessageList } from '../components/message-list';
 })
 export class AdvisorChatPage {
   private readonly api = inject(ChatApiService);
+  protected readonly socket = inject(ChatSocketService);
   protected readonly userId = inject(AuthService).user()!.id;
 
   private readonly conversations = signal<Conversation[]>([]);
@@ -58,25 +62,43 @@ export class AdvisorChatPage {
     () => this.conversations().find((c) => c.id === this.selectedId()) ?? null,
   );
   protected readonly messages = signal<Message[]>([]);
-  protected readonly error = signal('');
+  protected readonly unread = signal<ReadonlySet<string>>(new Set());
+  private readonly actionError = signal('');
+  protected readonly error = computed(() =>
+    this.socket.closed() ? 'Connexion perdue. Rechargez la page.' : this.actionError(),
+  );
 
   constructor() {
     this.api
       .getConversations()
       .pipe(takeUntilDestroyed())
       .subscribe((conversations) => this.conversations.set(conversations));
+
+    this.socket.events$.pipe(takeUntilDestroyed()).subscribe((event) => this.onEvent(event));
   }
 
   protected assign(conversation: Conversation) {
-    this.error.set('');
+    this.actionError.set('');
     this.api.assign(conversation.id).subscribe({
       next: (assigned) => {
         this.replaceConversation(assigned);
         this.open(assigned);
       },
-      error: () => this.error.set("Cette conversation n'est plus en attente."),
+      error: () => this.actionError.set("Cette conversation n'est plus en attente."),
     });
   }
+
+  private onEvent(event: ServerEvent) {
+  switch (event.type) {
+    case 'MESSAGE':
+      if (event.payload.conversationId === this.selected()?.id) {
+        this.messages.update((current) => mergeMessages(current, [event.payload]));
+      } else {
+        this.unread.update((ids) => new Set([...ids, event.payload.conversationId]));
+      }
+      break;
+  }
+}
 
   /** Ajoute la conversation, ou remplace son ancienne version. */
   private replaceConversation(conversation: Conversation) {
@@ -89,13 +111,14 @@ export class AdvisorChatPage {
   protected open(conversation: Conversation) {
     this.selectedId.set(conversation.id);
     this.messages.set([]);
+    this.unread.update((ids) => new Set([...ids].filter((id) => id !== conversation.id)));
     this.loadMessages(conversation);
   }
 
   protected send(conversation: Conversation, content: string) {
-    this.error.set('');
+    this.actionError.set('');
     this.api.sendMessage({ conversationId: conversation.id, content }).subscribe({
-      error: () => this.error.set("Le message n'a pas pu être envoyé."),
+      error: () => this.actionError.set("Le message n'a pas pu être envoyé."),
     });
   }
 
@@ -103,7 +126,7 @@ export class AdvisorChatPage {
     this.api.getMessages(conversation.id).subscribe((history) => {
       // Le conseiller a pu ouvrir une autre conversation entre-temps
       if (this.selected()?.id === conversation.id) {
-        this.messages.set(history);
+        this.messages.update((current) => mergeMessages(current, history));
       }
     });
   }

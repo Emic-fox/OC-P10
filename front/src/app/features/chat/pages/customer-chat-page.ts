@@ -4,12 +4,14 @@ import { of, switchMap } from 'rxjs';
 import { ErrorMessage } from '../../../shared/components/error-message';
 import { AuthService } from '../../auth/auth.service';
 import { ChatApiService } from '../chat-api.service';
-import { Conversation, Message } from '../chat.interfaces';
+import { ChatSocketService } from '../chat-socket.service';
+import { Conversation, mergeMessages, Message, ServerEvent } from '../chat.interfaces';
 import { MessageForm } from '../components/message-form';
 import { MessageList } from '../components/message-list';
 
 @Component({
   imports: [ErrorMessage, MessageForm, MessageList],
+  providers: [ChatSocketService],
   selector: 'app-customer-chat-page',
   template: `
     <h1 class="mb-4 text-2xl font-bold">Service client</h1>
@@ -17,16 +19,20 @@ import { MessageList } from '../components/message-list';
     <app-error-message class="mb-2" [message]="error()" />
 
     <app-message-list [messages]="messages()" [userId]="userId" />
-    <app-message-form (submitted)="send($event)" />
+    <app-message-form [disabled]="socket.closed()" (submitted)="send($event)" />
   `,
 })
 export class CustomerChatPage {
   private readonly api = inject(ChatApiService);
+  protected readonly socket = inject(ChatSocketService);
   protected readonly userId = inject(AuthService).user()!.id;
 
   private readonly conversation = signal<Conversation | null>(null);
   protected readonly messages = signal<Message[]>([]);
-  protected readonly error = signal('');
+  private readonly actionError = signal('');
+  protected readonly error = computed(() =>
+    this.socket.closed() ? 'Connexion perdue. Rechargez la page.' : this.actionError(),
+  );
 
   protected readonly status = computed(() => {
     const conversation = this.conversation();
@@ -40,6 +46,7 @@ export class CustomerChatPage {
   });
 
   constructor() {
+    // Chargement de l'historique de la conversation
     this.api
       .getConversations()
       .pipe(
@@ -49,13 +56,25 @@ export class CustomerChatPage {
         }),
         takeUntilDestroyed(),
       )
-      .subscribe((history) => this.messages.set(history));
+      // mergeMessages pour ne pas écraser les éventuels messages reçus par websocket entre temps
+      .subscribe((history) => this.messages.update((current) => mergeMessages(current, history)));
+
+    // Abonnement au websocket pour recevoir les nouveaux messages
+    this.socket.events$.pipe(takeUntilDestroyed()).subscribe((event) => this.onEvent(event));
   }
 
   protected send(content: string) {
-    this.error.set('');
+    this.actionError.set('');
     this.api.sendMessage({ content }).subscribe({
-      error: () => this.error.set("Le message n'a pas pu être envoyé."),
+      error: () => this.actionError.set("Le message n'a pas pu être envoyé."),
     });
+  }
+
+  private onEvent(event: ServerEvent) {
+    switch (event.type) {
+      case 'MESSAGE':
+        this.messages.update((current) => mergeMessages(current, [event.payload]));
+        break;
+    }
   }
 }

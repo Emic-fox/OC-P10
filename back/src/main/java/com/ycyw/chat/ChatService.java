@@ -1,9 +1,12 @@
 package com.ycyw.chat;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,6 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.ycyw.chat.dto.ConversationResponse;
 import com.ycyw.chat.dto.MessageResponse;
 import com.ycyw.chat.dto.SendMessageRequest;
+import com.ycyw.chat.dto.ServerEvent;
 import com.ycyw.users.User;
 import com.ycyw.users.UserService;
 
@@ -27,6 +31,7 @@ class ChatService {
     private final ConversationRepository conversationRepository;
     private final MessageRepository messageRepository;
     private final UserService userService;
+    private final ApplicationEventPublisher eventPublisher;
 
     private Conversation getOrCreateOpenConversation(User customer) {
         return conversationRepository.findOpenByCustomer(customer)
@@ -71,7 +76,9 @@ class ChatService {
         Conversation conversation = author.isCustomer()
             ? getOrCreateOpenConversation(author)
             : getConversationIfParticipant(request.conversationId(), author);
-        messageRepository.save(new Message(conversation, author, content));
+        Message message = messageRepository.save(new Message(conversation, author, content));
+
+        notify(participantsOf(conversation), ServerEvent.message(MessageResponse.from(message)));
     }
 
     @Transactional
@@ -82,5 +89,18 @@ class ChatService {
         }
         Conversation conversation = conversationRepository.findById(conversationId).orElseThrow();
         return ConversationResponse.from(conversation);
+    }
+
+    private Set<String> participantsOf(Conversation conversation) {
+        Set<String> emails = new HashSet<>();
+        emails.add(conversation.getCustomer().getEmail());
+        if (conversation.getAdvisor() != null) {
+            emails.add(conversation.getAdvisor().getEmail());
+        }
+        return emails;
+    }
+
+    private void notify(Set<String> emails, ServerEvent event) {
+        eventPublisher.publishEvent(new ChatNotification(emails, event));
     }
 }

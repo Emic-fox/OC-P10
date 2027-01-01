@@ -16,6 +16,9 @@ import { Conversation } from '../chat.interfaces';
           >
             {{ conversation.customerName }}
           </button>
+          @if (unread().has(conversation.id)) {
+            (nouveau message)
+          }
         </li>
       }
     </ul>
@@ -24,5 +27,6 @@ import { Conversation } from '../chat.interfaces';
 export class ConversationList {
   readonly conversations = input.required<Conversation[]>();
   readonly selectedId = input.required<string | null>();
+  readonly unread = input.required<ReadonlySet<string>>();
   readonly opened = output<Conversation>();
 }

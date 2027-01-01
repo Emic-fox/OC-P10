@@ -1,4 +1,4 @@
-import { Component, output, signal } from '@angular/core';
+import { Component, input, output, signal } from '@angular/core';
 import { form, FormField, maxLength, required } from '@angular/forms/signals';
 import { Button } from '../../../shared/components/button';
 
@@ -15,11 +15,13 @@ import { Button } from '../../../shared/components/button';
           [formField]="messageForm.content"
         ></textarea>
       </label>
-      <app-button type="submit">Envoyer</app-button>
+      <app-button type="submit" [disabled]="disabled()">Envoyer</app-button>
     </form>
   `,
 })
 export class MessageForm {
+  readonly disabled = input(false);
+
   readonly submitted = output<string>();
 
   private readonly message = signal({ content: '' });
@@ -31,7 +33,8 @@ export class MessageForm {
   protected onSubmit(event: Event) {
     event.preventDefault();
     const content = this.message().content.trim();
-    if (!content) return;
+    if (!content || this.disabled()) return;
+    
     this.submitted.emit(content);
     this.message.set({ content: '' });
   }
