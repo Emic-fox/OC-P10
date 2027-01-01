@@ -65,9 +65,7 @@ export class CustomerChatPage {
 
   protected send(content: string) {
     this.actionError.set('');
-    this.api.sendMessage({ content }).subscribe({
-      error: () => this.actionError.set("Le message n'a pas pu être envoyé."),
-    });
+    this.socket.send({ content });
   }
 
   private onEvent(event: ServerEvent) {
@@ -77,6 +75,9 @@ export class CustomerChatPage {
         break;
       case 'CONVERSATION':
         this.conversation.set(event.payload);
+        break;
+      case 'ERROR':
+        this.actionError.set(event.payload);
         break;
     }
   }

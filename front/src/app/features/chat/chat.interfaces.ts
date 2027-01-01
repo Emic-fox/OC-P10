@@ -28,7 +28,8 @@ export interface SendMessageRequest {
 /** Ce que le serveur envoie : le type indique la forme du contenu. */
 export type ServerEvent =
   | { type: 'MESSAGE'; payload: Message }
-  | { type: 'CONVERSATION'; payload: Conversation };
+  | { type: 'CONVERSATION'; payload: Conversation }
+  | { type: 'ERROR'; payload: string };
 
 /**
  * Réunit deux listes de messages, sans doublon et dans l'ordre d'envoi.

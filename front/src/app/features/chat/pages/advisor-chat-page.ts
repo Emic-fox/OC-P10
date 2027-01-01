@@ -102,6 +102,9 @@ export class AdvisorChatPage {
     case 'CONVERSATION':
       this.replaceConversation(event.payload);
       break;
+    case 'ERROR':
+      this.actionError.set(event.payload);
+      break;
   }
 }
 
@@ -122,9 +125,7 @@ export class AdvisorChatPage {
 
   protected send(conversation: Conversation, content: string) {
     this.actionError.set('');
-    this.api.sendMessage({ conversationId: conversation.id, content }).subscribe({
-      error: () => this.actionError.set("Le message n'a pas pu être envoyé."),
-    });
+    this.socket.send({ conversationId: conversation.id, content });
   }
 
   private loadMessages(conversation: Conversation) {
