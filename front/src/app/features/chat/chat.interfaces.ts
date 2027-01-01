@@ -29,6 +29,7 @@ export interface SendMessageRequest {
 export type ServerEvent =
   | { type: 'MESSAGE'; payload: Message }
   | { type: 'CONVERSATION'; payload: Conversation }
+  | { type: 'AVAILABILITY'; payload: boolean }
   | { type: 'ERROR'; payload: string };
 
 /**

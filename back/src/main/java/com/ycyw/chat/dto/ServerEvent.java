@@ -6,6 +6,7 @@ public record ServerEvent(Type type, Object payload) {
     public enum Type {
         MESSAGE,
         CONVERSATION,
+        AVAILABILITY,
         ERROR
     }
 
@@ -15,6 +16,10 @@ public record ServerEvent(Type type, Object payload) {
 
     public static ServerEvent conversation(ConversationResponse conversation) {
         return new ServerEvent(Type.CONVERSATION, conversation);
+    }
+
+    public static ServerEvent availability(boolean advisorAvailable) {
+        return new ServerEvent(Type.AVAILABILITY, advisorAvailable);
     }
 
     public static ServerEvent error(String detail) {

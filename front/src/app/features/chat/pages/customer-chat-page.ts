@@ -33,6 +33,7 @@ export class CustomerChatPage {
   protected readonly error = computed(() =>
     this.socket.closed() ? 'Connexion perdue. Rechargez la page.' : this.actionError(),
   );
+  private readonly advisorAvailable = signal(true);
 
   protected readonly status = computed(() => {
     const conversation = this.conversation();
@@ -40,9 +41,12 @@ export class CustomerChatPage {
       case 'IN_PROGRESS':
         return `Vous échangez avec ${conversation.advisorName}.`;
     }
+    if (!this.advisorAvailable()) {
+      return "Aucun conseiller n'est disponible. Laissez un message, un conseiller vous répondra plus tard.";
+    }
     return conversation
       ? 'Votre demande est en attente, un conseiller va vous répondre.'
-      : 'Écrivez votre message pour commencer.';
+      : 'Un conseiller est disponible. Écrivez votre message pour commencer.';
   });
 
   constructor() {
@@ -78,6 +82,9 @@ export class CustomerChatPage {
         break;
       case 'ERROR':
         this.actionError.set(event.payload);
+        break;
+      case 'AVAILABILITY':
+        this.advisorAvailable.set(event.payload);
         break;
     }
   }
