@@ -4,10 +4,15 @@ package com.ycyw.chat.dto;
 public record ServerEvent(Type type, Object payload) {
 
     public enum Type {
-        MESSAGE
+        MESSAGE,
+        CONVERSATION
     }
 
     public static ServerEvent message(MessageResponse message) {
         return new ServerEvent(Type.MESSAGE, message);
+    }
+
+    public static ServerEvent conversation(ConversationResponse conversation) {
+        return new ServerEvent(Type.CONVERSATION, conversation);
     }
 }

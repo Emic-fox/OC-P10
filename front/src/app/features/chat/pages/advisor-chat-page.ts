@@ -16,7 +16,9 @@ import { MessageList } from '../components/message-list';
   selector: 'app-advisor-chat-page',
   template: `
     <h1 class="mb-4 text-2xl font-bold">Espace conseiller</h1>
-    <p class="mb-2">{{ mine().length }} conversation(s) en cours et {{ pending().length }} conversation(s) en attente</p>
+    <p class="mb-2" role="status">
+      {{ mine().length }} conversation(s) en cours et {{ pending().length }} conversation(s) en attente
+    </p>
 
     <div class="grid gap-8 md:grid-cols-2">
       <div>
@@ -96,6 +98,9 @@ export class AdvisorChatPage {
       } else {
         this.unread.update((ids) => new Set([...ids, event.payload.conversationId]));
       }
+      break;
+    case 'CONVERSATION':
+      this.replaceConversation(event.payload);
       break;
   }
 }

@@ -31,6 +31,7 @@ class DemoUsersLoader implements CommandLineRunner {
         userRepository.saveAll(List.of(
                 new User("claire@example.com", hash, "Claire", "Martin", Role.CUSTOMER),
                 new User("paul@example.com", hash, "Paul", "Durand", Role.CUSTOMER),
-                new User("sofia@example.com", hash, "Sofia", "Garcia", Role.ADVISOR)));
+                new User("sofia@example.com", hash, "Sofia", "Garcia", Role.ADVISOR),
+                new User("martin@example.com", hash, "Martin", "Dupont", Role.ADVISOR)));
     }
 }

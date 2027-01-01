@@ -75,6 +75,9 @@ export class CustomerChatPage {
       case 'MESSAGE':
         this.messages.update((current) => mergeMessages(current, [event.payload]));
         break;
+      case 'CONVERSATION':
+        this.conversation.set(event.payload);
+        break;
     }
   }
 }

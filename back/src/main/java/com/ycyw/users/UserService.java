@@ -1,5 +1,7 @@
 package com.ycyw.users;
 
+import java.util.List;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,5 +19,10 @@ public class UserService {
     public User getByEmail(String email) {
         return userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Utilisateur introuvable"));
+    }
+
+    @Transactional(readOnly = true)
+    public List<User> getAdvisors() {
+        return userRepository.findByRole(Role.ADVISOR);
     }
 }

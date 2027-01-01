@@ -26,6 +26,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 class ChatService {
 
+    /** Longueur maximale d'un message, en caractères. */
     static final int MAX_LENGTH = 2000;
 
     private final ConversationRepository conversationRepository;
@@ -33,18 +34,35 @@ class ChatService {
     private final UserService userService;
     private final ApplicationEventPublisher eventPublisher;
 
+    /**
+     * Retourne la conversation active du client donné (ou en crée une)
+     * @param customer le client
+     * @return sa conversation non terminée, existante ou nouvellement créée
+     */
     private Conversation getOrCreateOpenConversation(User customer) {
         return conversationRepository.findOpenByCustomer(customer)
             .orElseGet(() -> conversationRepository.save(new Conversation(customer)));
     }
 
+    /**
+     * Retourne la conversation demandée, seulement si l'utilisateur donné est un participant
+     * @param conversationId l'identifiant de la conversation
+     * @param user l'utilisateur qui demande l'accès
+     * @return la conversation
+     * @throws ResponseStatusException 404 si la conversation n'existe pas ou si l'utilisateur n'y participe pas
+     */
     private Conversation getConversationIfParticipant(UUID conversationId, User user) {
         return conversationRepository.findById(conversationId)
                 .filter(conversation -> conversation.hasParticipant(user))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversation introuvable"));
     }
 
-    /** Client : sa conversation ouverte, s'il en a une. Conseiller : celles en attente et les siennes. */
+    /**
+     * Client : sa conversation ouverte, s'il en a une. Conseiller : celles en attente et les siennes.
+     * @param email l'email de l'utilisateur connecté
+     * @return les conversations à afficher pour cet utilisateur
+     * @throws ResponseStatusException 404 si l'utilisateur n'existe pas
+     */
     @Transactional(readOnly = true)
     public List<ConversationResponse> getConversations(String email) {
         User user = userService.getByEmail(email);
@@ -57,6 +75,13 @@ class ChatService {
         return conversations.stream().map(ConversationResponse::from).toList();
     }
 
+    /**
+     * Retourne l'historique d'une conversation, du message le plus ancien au plus récent
+     * @param email l'email de l'utilisateur connecté
+     * @param conversationId l'identifiant de la conversation
+     * @return les messages de la conversation
+     * @throws ResponseStatusException 404 si l'utilisateur ou la conversation n'existe pas, ou s'il n'y participe pas
+     */
     @Transactional(readOnly = true)
     public List<MessageResponse> getMessages(String email, UUID conversationId) {
         // Vérifie le droit de consultation de la conversation
@@ -64,6 +89,15 @@ class ChatService {
         return messageRepository.findByConversation(conversation).stream().map(MessageResponse::from).toList();
     }
 
+    /**
+     * Enregistre un message et le notifie aux participants de la conversation.
+     * Client : le message va dans sa conversation ouverte, créée au besoin (l'identifiant de la requête est ignoré).
+     * Conseiller : le message va dans la conversation indiquée, à laquelle il doit participer.
+     * @param email l'email de l'auteur
+     * @param request le contenu du message et la conversation visée
+     * @throws ResponseStatusException 400 si le message est vide ou trop long,
+     *         404 si l'auteur ou la conversation n'existe pas, ou s'il n'y participe pas
+     */
     @Transactional
     public void sendMessage(String email, SendMessageRequest request) {
         String content = request.content() == null ? "" : request.content().strip();
@@ -78,9 +112,21 @@ class ChatService {
             : getConversationIfParticipant(request.conversationId(), author);
         Message message = messageRepository.save(new Message(conversation, author, content));
 
+        // Une nouvelle conversation est notifiée à tous les conseillers
+        if (conversation.getStatus() == ConversationStatus.PENDING) {
+            notifyConversation(conversation);
+        }
         notify(participantsOf(conversation), ServerEvent.message(MessageResponse.from(message)));
     }
 
+    /**
+     * Assigne une conversation en attente au conseiller donné, et notifie le changement
+     * @param email l'email du conseiller
+     * @param conversationId l'identifiant de la conversation
+     * @return la conversation prise en charge
+     * @throws ResponseStatusException 404 si l'utilisateur n'existe pas,
+     *         409 si la conversation n'est plus en attente (ou n'existe pas)
+     */
     @Transactional
     public ConversationResponse assign(String email, UUID conversationId) {
         User advisor = userService.getByEmail(email);
@@ -88,9 +134,16 @@ class ChatService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Cette conversation n'est plus en attente");
         }
         Conversation conversation = conversationRepository.findById(conversationId).orElseThrow();
+        // La conversation assignée quitte la liste des conversations en attente des autres conseillers
+        notifyConversation(conversation);
         return ConversationResponse.from(conversation);
     }
 
+    /**
+     * Retourne les emails des participants : le client, et le conseiller s'il y en a un
+     * @param conversation la conversation
+     * @return un ensemble modifiable d'emails
+     */
     private Set<String> participantsOf(Conversation conversation) {
         Set<String> emails = new HashSet<>();
         emails.add(conversation.getCustomer().getEmail());
@@ -100,6 +153,22 @@ class ChatService {
         return emails;
     }
 
+    /**
+     * La conversation est notifiée à tous ses participants ainsi qu'à tous les conseillers
+     * (pour ajout/retrait de la liste des conversations en attente)
+     * @param conversation la conversation créée ou modifiée
+     */
+    private void notifyConversation(Conversation conversation) {
+        Set<String> emails = participantsOf(conversation);
+        userService.getAdvisors().forEach(advisor -> emails.add(advisor.getEmail()));
+        notify(emails, ServerEvent.conversation(ConversationResponse.from(conversation)));
+    }
+
+    /**
+     * Envoi d'une notification aux utilisateurs donnés
+     * @param emails les emails des destinataires
+     * @param event l'événement à leur transmettre
+     */
     private void notify(Set<String> emails, ServerEvent event) {
         eventPublisher.publishEvent(new ChatNotification(emails, event));
     }
