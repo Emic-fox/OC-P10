@@ -1,0 +1,31 @@
+{
+	# Pas d'installation du certificat dans le conteneur, ni d'interface d'administration
+	skip_install_trust
+	admin off
+}
+
+localhost {
+	# Certificat local, créé par Caddy
+	tls internal
+	encode zstd gzip
+
+	# API et tchat : transmis au back-end, WebSocket compris
+	@back path /api/* /ws/*
+	handle @back {
+		reverse_proxy back:8080
+	}
+
+	# Le reste : fichiers Angular. Une adresse inconnue renvoie index.html, car c'est Angular qui gère les pages
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}

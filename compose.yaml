@@ -17,5 +17,45 @@ services:
       timeout: 3s
       retries: 10
 
+  back:
+    build: ./back
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
+      DEMO_PASSWORD: ${DEMO_PASSWORD}
+      # Caddy indique à Spring que le navigateur utilise HTTPS
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  front:
+    build: ./front
+    depends_on:
+      back:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:443:443"
+      - "127.0.0.1:80:80"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE # Écouter sur les ports 80 et 443 sans être root
+
 volumes:
   db-data:
+  caddy-data:
+  caddy-config:
