@@ -29,7 +29,7 @@ import { MessageList } from '../components/message-list';
         />
       }
     </section>
-    
+
     <app-error-message class="mb-2" [message]="error()" />
   `,
 })

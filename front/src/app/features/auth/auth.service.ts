@@ -27,8 +27,10 @@ export class AuthService {
 
   logout(): Observable<void> {
     return this.http.post('/api/auth/logout', null).pipe(
+      // La déconnexion efface le jeton CSRF : cet appel en récupère un nouveau pour la prochaine connexion.
+      // Il vide aussi l'utilisateur, car le serveur répond 401.
+      switchMap(() => this.loadUser()),
       map(() => undefined),
-      tap(() => this.currentUser.set(null)),
     );
   }
 

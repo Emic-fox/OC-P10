@@ -10,12 +10,12 @@ import { Button } from '../../../shared/components/button';
   template: `
     <ul class="mb-6 grid gap-3">
       @for (conversation of conversations(); track conversation.id) {
-      <li class="flex flex-wrap items-center gap-2">
-        {{ conversation.customerName }}, {{ conversation.createdAt | date: 'dd/MM HH:mm' }}
-        <app-button (click)="assigned.emit(conversation)">
-          Prendre en charge<span class="sr-only"> {{ conversation.customerName }}</span>
-        </app-button>
-      </li>
+        <li class="flex flex-wrap items-center gap-2">
+          {{ conversation.customerName }}, {{ conversation.createdAt | date: 'dd/MM HH:mm' }}
+          <app-button (click)="assigned.emit(conversation)">
+            Prendre en charge<span class="sr-only"> {{ conversation.customerName }}</span>
+          </app-button>
+        </li>
       }
     </ul>
   `,

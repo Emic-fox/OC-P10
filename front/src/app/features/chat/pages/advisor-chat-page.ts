@@ -6,7 +6,7 @@ import { ChatSocketService } from '../chat-socket.service';
 import { Conversation, mergeMessages, Message, ServerEvent } from '../chat.interfaces';
 import { PendingList } from '../components/pending-list';
 import { Button } from '../../../shared/components/button';
-import { ErrorMessage } from '../../../shared/components/error-message'
+import { ErrorMessage } from '../../../shared/components/error-message';
 import { ConversationList } from '../components/conversation-list';
 import { MessageForm } from '../components/message-form';
 import { MessageList } from '../components/message-list';
@@ -18,7 +18,8 @@ import { MessageList } from '../components/message-list';
   template: `
     <h1 class="mb-4 text-2xl font-bold">Espace conseiller</h1>
     <p class="mb-2" role="status">
-      {{ mine().length }} conversation(s) en cours et {{ pending().length }} conversation(s) en attente
+      {{ mine().length }} conversation(s) en cours et {{ pending().length }} conversation(s) en
+      attente
     </p>
 
     <div class="grid gap-8 md:grid-cols-2">
@@ -73,7 +74,9 @@ export class AdvisorChatPage {
 
   private readonly conversations = signal<Conversation[]>([]);
   protected readonly pending = computed(() =>
-    this.conversations().filter((c) => c.status === 'PENDING'),
+    this.conversations()
+      .filter((c) => c.status === 'PENDING')
+      .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)),
   );
   protected readonly mine = computed(() =>
     this.conversations().filter((c) => c.advisorId === this.userId && c.status !== 'CLOSED'),
@@ -111,22 +114,22 @@ export class AdvisorChatPage {
   }
 
   private onEvent(event: ServerEvent) {
-  switch (event.type) {
-    case 'MESSAGE':
-      if (event.payload.conversationId === this.selected()?.id) {
-        this.messages.update((current) => mergeMessages(current, [event.payload]));
-      } else {
-        this.unread.update((ids) => new Set([...ids, event.payload.conversationId]));
-      }
-      break;
-    case 'CONVERSATION':
-      this.replaceConversation(event.payload);
-      break;
-    case 'ERROR':
-      this.actionError.set(event.payload);
-      break;
+    switch (event.type) {
+      case 'MESSAGE':
+        if (event.payload.conversationId === this.selected()?.id) {
+          this.messages.update((current) => mergeMessages(current, [event.payload]));
+        } else {
+          this.unread.update((ids) => new Set([...ids, event.payload.conversationId]));
+        }
+        break;
+      case 'CONVERSATION':
+        this.replaceConversation(event.payload);
+        break;
+      case 'ERROR':
+        this.actionError.set(event.payload);
+        break;
+    }
   }
-}
 
   /** Ajoute la conversation, ou remplace son ancienne version. */
   private replaceConversation(conversation: Conversation) {

@@ -6,13 +6,7 @@ import { Message } from '../chat.interfaces';
   imports: [DatePipe],
   selector: 'app-message-list',
   template: `
-    <div
-      #log
-      class="mb-4 h-88 overflow-y-auto"
-      role="log"
-      aria-label="Messages"
-      tabindex="0"
-    >
+    <div #log class="mb-4 h-88 overflow-y-auto" role="log" aria-label="Messages" tabindex="0">
       @for (message of messages(); track message.id) {
         <div class="mb-3 w-fit max-w-4/5" [class.ml-auto]="message.authorId === userId()">
           <span class="text-sm"

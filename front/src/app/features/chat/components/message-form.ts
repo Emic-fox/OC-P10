@@ -34,7 +34,7 @@ export class MessageForm {
     event.preventDefault();
     const content = this.message().content.trim();
     if (!content || this.disabled()) return;
-    
+
     this.submitted.emit(content);
     this.message.set({ content: '' });
   }
