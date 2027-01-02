@@ -140,6 +140,42 @@ class ChatService {
     }
 
     /**
+     * Le conseiller propose de terminer. Rien n'est fermé tant que le client n'a pas confirmé.
+     * @param email l'email du conseiller
+     * @param conversationId l'identifiant de la conversation
+     * @return la conversation, en attente de confirmation du client
+     * @throws ResponseStatusException 404 si l'utilisateur ou la conversation n'existe pas, ou s'il n'y participe pas,
+     *         409 si la conversation n'est pas en cours
+     */
+    @Transactional
+    public ConversationResponse requestClosure(String email, UUID conversationId) {
+        return changeStatus(email, conversationId,
+                ConversationStatus.IN_PROGRESS, ConversationStatus.CLOSURE_REQUESTED);
+    }
+
+    /**
+     * Fait passer une conversation d'un état à un autre, et notifie le changement
+     * @param email l'email de l'utilisateur connecté, qui doit participer à la conversation
+     * @param conversationId l'identifiant de la conversation
+     * @param from l'état dans lequel la conversation doit se trouver
+     * @param to le nouvel état
+     * @return la conversation modifiée
+     * @throws ResponseStatusException 404 si l'utilisateur ou la conversation n'existe pas, ou s'il n'y participe pas,
+     *         409 si la conversation n'est pas dans l'état attendu
+     */
+    private ConversationResponse changeStatus(String email, UUID conversationId,
+            ConversationStatus from, ConversationStatus to) {
+        Conversation conversation = getConversationIfParticipant(conversationId, userService.getByEmail(email));
+        if (conversation.getStatus() != from) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "L'état de la conversation a changé entre-temps");
+        }
+        conversation.setStatus(to);
+        conversationRepository.save(conversation);
+        notifyConversation(conversation);
+        return ConversationResponse.from(conversation);
+    }
+
+    /**
      * Retourne les emails des participants : le client, et le conseiller s'il y en a un
      * @param conversation la conversation
      * @return un ensemble modifiable d'emails

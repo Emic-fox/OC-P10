@@ -18,4 +18,11 @@ export class ChatApiService {
   assign(conversationId: string) {
     return this.http.post<Conversation>(`/api/conversations/${conversationId}/assignment`, null);
   }
+
+  requestClosure(conversationId: string) {
+    return this.http.post<Conversation>(
+      `/api/conversations/${conversationId}/closure-request`,
+      null,
+    );
+  }
 }

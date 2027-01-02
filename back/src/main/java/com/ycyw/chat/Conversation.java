@@ -17,6 +17,7 @@ import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 /** Échange entre un client et le service client. Sans conseiller tant que personne ne l'a prise en charge. */
 @Entity
@@ -35,6 +36,7 @@ public class Conversation {
     @ManyToOne(fetch = FetchType.LAZY)
     private User advisor;
 
+    @Setter
     @Enumerated(EnumType.STRING)
     private ConversationStatus status = ConversationStatus.PENDING;
 

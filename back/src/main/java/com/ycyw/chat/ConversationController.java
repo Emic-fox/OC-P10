@@ -36,4 +36,9 @@ class ConversationController {
     ConversationResponse assign(@PathVariable UUID id, Principal principal) {
         return chatService.assign(principal.getName(), id);
     }
+
+    @PostMapping("/{id}/closure-request")
+    ConversationResponse requestClosure(@PathVariable UUID id, Principal principal) {
+        return chatService.requestClosure(principal.getName(), id);
+    }
 }

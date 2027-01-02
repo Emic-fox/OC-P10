@@ -5,13 +5,14 @@ import { ChatApiService } from '../chat-api.service';
 import { ChatSocketService } from '../chat-socket.service';
 import { Conversation, mergeMessages, Message, ServerEvent } from '../chat.interfaces';
 import { PendingList } from '../components/pending-list';
+import { Button } from '../../../shared/components/button';
 import { ErrorMessage } from '../../../shared/components/error-message'
 import { ConversationList } from '../components/conversation-list';
 import { MessageForm } from '../components/message-form';
 import { MessageList } from '../components/message-list';
 
 @Component({
-  imports: [ConversationList, ErrorMessage, MessageForm, MessageList, PendingList],
+  imports: [Button, ConversationList, ErrorMessage, MessageForm, MessageList, PendingList],
   providers: [ChatSocketService],
   selector: 'app-advisor-chat-page',
   template: `
@@ -39,6 +40,19 @@ import { MessageList } from '../components/message-list';
           <h2 id="thread-title" class="mb-2 text-xl font-bold">{{ conversation.customerName }}</h2>
           <app-message-list [messages]="messages()" [userId]="userId" />
           <app-message-form [disabled]="socket.closed()" (submitted)="send(conversation, $event)" />
+
+          <div class="mt-2 text-slate-500" role="status">
+            @switch (conversation.status) {
+              @case ('IN_PROGRESS') {
+                <app-button (click)="requestClosure(conversation)">
+                  Proposer de terminer la conversation
+                </app-button>
+              }
+              @case ('CLOSURE_REQUESTED') {
+                Proposition envoyée, en attente de la réponse du client.
+              }
+            }
+          </div>
         </section>
       }
     </div>
@@ -56,7 +70,7 @@ export class AdvisorChatPage {
     this.conversations().filter((c) => c.status === 'PENDING'),
   );
   protected readonly mine = computed(() =>
-    this.conversations().filter((c) => c.status === 'IN_PROGRESS' && c.advisorId === this.userId),
+    this.conversations().filter((c) => c.advisorId === this.userId && c.status !== 'CLOSED'),
   );
   protected readonly selectedId = signal<string | null>(null);
   /** Relue dans la liste, pour suivre les changements d'état de la conversation ouverte. */
@@ -121,6 +135,14 @@ export class AdvisorChatPage {
     this.messages.set([]);
     this.unread.update((ids) => new Set([...ids].filter((id) => id !== conversation.id)));
     this.loadMessages(conversation);
+  }
+
+  protected requestClosure(conversation: Conversation) {
+    this.actionError.set('');
+    this.api.requestClosure(conversation.id).subscribe({
+      next: (updated) => this.replaceConversation(updated),
+      error: () => this.actionError.set("La proposition n'a pas pu être envoyée."),
+    });
   }
 
   protected send(conversation: Conversation, content: string) {

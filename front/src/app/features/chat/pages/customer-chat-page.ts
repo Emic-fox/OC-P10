@@ -15,11 +15,12 @@ import { MessageList } from '../components/message-list';
   selector: 'app-customer-chat-page',
   template: `
     <h1 class="mb-4 text-2xl font-bold">Service client</h1>
-    <p class="mb-2" role="status">{{ status() }}</p>
-    <app-error-message class="mb-2" [message]="error()" />
 
     <app-message-list [messages]="messages()" [userId]="userId" />
     <app-message-form [disabled]="socket.closed()" (submitted)="send($event)" />
+    
+    <p class="mb-2 text-slate-500" role="status">{{ status() }}</p>
+    <app-error-message class="mb-2" [message]="error()" />
   `,
 })
 export class CustomerChatPage {
@@ -40,6 +41,8 @@ export class CustomerChatPage {
     switch (conversation?.status) {
       case 'IN_PROGRESS':
         return `Vous échangez avec ${conversation.advisorName}.`;
+      case 'CLOSURE_REQUESTED':
+        return `${conversation.advisorName} vous propose de terminer la conversation. Votre demande est-elle résolue ?`;
     }
     if (!this.advisorAvailable()) {
       return "Aucun conseiller n'est disponible. Laissez un message, un conseiller vous répondra plus tard.";
