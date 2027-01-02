@@ -96,7 +96,8 @@ class ChatService {
      * @param email l'email de l'auteur
      * @param request le contenu du message et la conversation visée
      * @throws ResponseStatusException 400 si le message est vide ou trop long,
-     *         404 si l'auteur ou la conversation n'existe pas, ou s'il n'y participe pas
+     *         404 si l'auteur ou la conversation n'existe pas, ou s'il n'y participe pas,
+     *         409 si la conversation est terminée
      */
     @Transactional
     public void sendMessage(String email, SendMessageRequest request) {
@@ -110,6 +111,10 @@ class ChatService {
         Conversation conversation = author.isCustomer()
             ? getOrCreateOpenConversation(author)
             : getConversationIfParticipant(request.conversationId(), author);
+        if (conversation.getStatus() == ConversationStatus.CLOSED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cette conversation est terminée");
+        }
+
         Message message = messageRepository.save(new Message(conversation, author, content));
 
         // Une nouvelle conversation est notifiée à tous les conseillers
@@ -151,6 +156,34 @@ class ChatService {
     public ConversationResponse requestClosure(String email, UUID conversationId) {
         return changeStatus(email, conversationId,
                 ConversationStatus.IN_PROGRESS, ConversationStatus.CLOSURE_REQUESTED);
+    }
+
+    /**
+     * Le client a encore besoin d'aide : la conversation reprend.
+     * @param email l'email du client
+     * @param conversationId l'identifiant de la conversation
+     * @return la conversation, de nouveau en cours
+     * @throws ResponseStatusException 404 si l'utilisateur ou la conversation n'existe pas, ou s'il n'y participe pas,
+     *         409 si aucune demande de clôture n'est en attente
+     */
+    @Transactional
+    public ConversationResponse declineClosure(String email, UUID conversationId) {
+        return changeStatus(email, conversationId,
+                ConversationStatus.CLOSURE_REQUESTED, ConversationStatus.IN_PROGRESS);
+    }
+
+    /**
+     * Le client confirme la clôture : la conversation est terminée et n'accepte plus de messages.
+     * @param email l'email du client
+     * @param conversationId l'identifiant de la conversation
+     * @return la conversation terminée
+     * @throws ResponseStatusException 404 si l'utilisateur ou la conversation n'existe pas, ou s'il n'y participe pas,
+     *         409 si aucune demande de clôture n'est en attente
+     */
+    @Transactional
+    public ConversationResponse confirmClosure(String email, UUID conversationId) {
+        return changeStatus(email, conversationId,
+                ConversationStatus.CLOSURE_REQUESTED, ConversationStatus.CLOSED);
     }
 
     /**

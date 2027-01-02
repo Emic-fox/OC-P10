@@ -1,16 +1,17 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { of, switchMap } from 'rxjs';
+import { Observable, of, switchMap } from 'rxjs';
 import { ErrorMessage } from '../../../shared/components/error-message';
 import { AuthService } from '../../auth/auth.service';
 import { ChatApiService } from '../chat-api.service';
 import { ChatSocketService } from '../chat-socket.service';
 import { Conversation, mergeMessages, Message, ServerEvent } from '../chat.interfaces';
+import { ClosurePrompt } from '../components/closure-prompt';
 import { MessageForm } from '../components/message-form';
 import { MessageList } from '../components/message-list';
 
 @Component({
-  imports: [ErrorMessage, MessageForm, MessageList],
+  imports: [ClosurePrompt, ErrorMessage, MessageForm, MessageList],
   providers: [ChatSocketService],
   selector: 'app-customer-chat-page',
   template: `
@@ -18,8 +19,17 @@ import { MessageList } from '../components/message-list';
 
     <app-message-list [messages]="messages()" [userId]="userId" />
     <app-message-form [disabled]="socket.closed()" (submitted)="send($event)" />
+
+    <section class="mt-2">
+      <p class="mb-1 text-slate-500" role="status">{{ status() }}</p>
+      @if (closureRequest(); as request) {
+        <app-closure-prompt
+          (confirmed)="confirmClosure(request)"
+          (declined)="declineClosure(request)"
+        />
+      }
+    </section>
     
-    <p class="mb-2 text-slate-500" role="status">{{ status() }}</p>
     <app-error-message class="mb-2" [message]="error()" />
   `,
 })
@@ -43,6 +53,8 @@ export class CustomerChatPage {
         return `Vous échangez avec ${conversation.advisorName}.`;
       case 'CLOSURE_REQUESTED':
         return `${conversation.advisorName} vous propose de terminer la conversation. Votre demande est-elle résolue ?`;
+      case 'CLOSED':
+        return 'Cette conversation est terminée. Écrivez un message pour en commencer une nouvelle.';
     }
     if (!this.advisorAvailable()) {
       return "Aucun conseiller n'est disponible. Laissez un message, un conseiller vous répondra plus tard.";
@@ -50,6 +62,11 @@ export class CustomerChatPage {
     return conversation
       ? 'Votre demande est en attente, un conseiller va vous répondre.'
       : 'Un conseiller est disponible. Écrivez votre message pour commencer.';
+  });
+
+  protected readonly closureRequest = computed(() => {
+    const conversation = this.conversation();
+    return conversation?.status === 'CLOSURE_REQUESTED' ? conversation : null;
   });
 
   constructor() {
@@ -75,12 +92,30 @@ export class CustomerChatPage {
     this.socket.send({ content });
   }
 
+  protected confirmClosure(conversation: Conversation) {
+    this.answerClosure(this.api.confirmClosure(conversation.id));
+  }
+
+  protected declineClosure(conversation: Conversation) {
+    this.answerClosure(this.api.declineClosure(conversation.id));
+  }
+
+  private answerClosure(answer$: Observable<Conversation>) {
+    this.actionError.set('');
+    answer$.subscribe({
+      next: (conversation) => this.conversation.set(conversation),
+      error: () => this.actionError.set('Réponse non enregistrée. Rechargez la page.'),
+    });
+  }
+
   private onEvent(event: ServerEvent) {
     switch (event.type) {
       case 'MESSAGE':
         this.messages.update((current) => mergeMessages(current, [event.payload]));
         break;
       case 'CONVERSATION':
+        // Nouvelle conversation après une fermeture : on repart d'un fil vide
+        if (event.payload.id !== this.conversation()?.id) this.messages.set([]);
         this.conversation.set(event.payload);
         break;
       case 'ERROR':

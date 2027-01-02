@@ -39,7 +39,10 @@ import { MessageList } from '../components/message-list';
         <section aria-labelledby="thread-title">
           <h2 id="thread-title" class="mb-2 text-xl font-bold">{{ conversation.customerName }}</h2>
           <app-message-list [messages]="messages()" [userId]="userId" />
-          <app-message-form [disabled]="socket.closed()" (submitted)="send(conversation, $event)" />
+          <app-message-form
+            [disabled]="socket.closed() || conversation.status === 'CLOSED'"
+            (submitted)="send(conversation, $event)"
+          />
 
           <div class="mt-2 text-slate-500" role="status">
             @switch (conversation.status) {
@@ -49,7 +52,10 @@ import { MessageList } from '../components/message-list';
                 </app-button>
               }
               @case ('CLOSURE_REQUESTED') {
-                Proposition envoyée, en attente de la réponse du client.
+                Proposition de fermeture envoyée, en attente de la réponse du client.
+              }
+              @case ('CLOSED') {
+                Conversation terminée par le client.
               }
             }
           </div>

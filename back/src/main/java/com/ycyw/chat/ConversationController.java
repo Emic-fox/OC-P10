@@ -4,6 +4,7 @@ import java.security.Principal;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -40,5 +41,15 @@ class ConversationController {
     @PostMapping("/{id}/closure-request")
     ConversationResponse requestClosure(@PathVariable UUID id, Principal principal) {
         return chatService.requestClosure(principal.getName(), id);
+    }
+
+    @DeleteMapping("/{id}/closure-request")
+    ConversationResponse declineClosure(@PathVariable UUID id, Principal principal) {
+        return chatService.declineClosure(principal.getName(), id);
+    }
+
+    @PostMapping("/{id}/closure")
+    ConversationResponse confirmClosure(@PathVariable UUID id, Principal principal) {
+        return chatService.confirmClosure(principal.getName(), id);
     }
 }

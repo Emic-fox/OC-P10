@@ -25,4 +25,12 @@ export class ChatApiService {
       null,
     );
   }
+
+  declineClosure(conversationId: string) {
+    return this.http.delete<Conversation>(`/api/conversations/${conversationId}/closure-request`);
+  }
+
+  confirmClosure(conversationId: string) {
+    return this.http.post<Conversation>(`/api/conversations/${conversationId}/closure`, null);
+  }
 }

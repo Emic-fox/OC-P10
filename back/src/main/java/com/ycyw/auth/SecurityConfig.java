@@ -22,6 +22,9 @@ class SecurityConfig {
                         // Routes réservées au conseiller
                         .requestMatchers(HttpMethod.POST, "/api/conversations/*/assignment").hasRole("ADVISOR")
                         .requestMatchers(HttpMethod.POST, "/api/conversations/*/closure-request").hasRole("ADVISOR")
+                        // Routes réservées au client
+                        .requestMatchers(HttpMethod.DELETE, "/api/conversations/*/closure-request").hasRole("CUSTOMER")
+                        .requestMatchers(HttpMethod.POST, "/api/conversations/*/closure").hasRole("CUSTOMER")
                         // Sonde de santé, utilisée par Docker
                         .requestMatchers("/actuator/health").permitAll()
                         .anyRequest().authenticated())
